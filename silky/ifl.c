@@ -22,7 +22,7 @@ struct ifl_entry
 
 static int unpack_entry(FILE *ifl, const struct ifl_entry *entry)
 {
-	char *ext;
+	const char *ext;
 	FILE *out;
 	unsigned long size = entry->size;
 
@@ -37,8 +37,7 @@ static int unpack_entry(FILE *ifl, const struct ifl_entry *entry)
 		unsigned long compressed_size, raw_size;
 
 		strcpy(out_name, entry->filename);
-		ext = strrchr(out_name, '.');
-		memcpy(ext, ".bmp", 5);
+		memcpy(strrchr(out_name, '.'), ".bmp", 5);
 
 		if(fread(header, 1, 12, ifl) != 12)
 		{
