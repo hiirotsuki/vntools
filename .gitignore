@@ -43,3 +43,4 @@ install-sh
 autom4te.cache/
 INSTALL
 aclocal.m4
+lib/Makefile.in
