@@ -196,11 +196,25 @@ int unpack_archive(const char *archive_path, int create_list, int print_file_lis
 	return 0;
 }
 
+static int read_list_line(FILE *lst, char *buf, int size)
+{
+	size_t len;
+
+	if(!fgets(buf, size, lst))
+		return -1;
+
+	len = strcspn(buf, "\r\n");
+	memset(buf + len, '\0', size - len);
+
+	return len;
+}
+
 int pack_archive(const char *archive_path, const char *list_path)
 {
-	char *p;
+	int len;
 	FILE *arc, *entry, *lst;
-	char filename[13] = {0};
+	/* 12 character name + crlf + NUL */
+	char filename[15] = {0};
 	long index_offset, data_offset;
 	unsigned int count = 0, entry_size;
 	unsigned char magic[] = {"\x53\x4d\x32\x4d\x50\x58\x31\x30"};
@@ -223,11 +237,20 @@ int pack_archive(const char *archive_path, const char *list_path)
 		return 1;
 	}
 
-	while(1)
+	while((len = read_list_line(lst, filename, sizeof(filename))) >= 0)
 	{
-		memset(filename, '\0', 13);
-		if(!fgets(filename, 13, lst))
-			break;
+		/* skip blank lines */
+		if(len == 0)
+			continue;
+
+		if(len > 12)
+		{
+			fprintf(stderr, "Error: filename %s is too long, max length is 12 characters\n", filename);
+			fclose(lst);
+			fclose(arc);
+			return 1;
+		}
+
 		count++;
 	}
 	rewind(lst);
@@ -237,6 +260,7 @@ int pack_archive(const char *archive_path, const char *list_path)
 	fwrite(magic, 1, 8, arc);
 	fwrite_uint32_le(count, arc);
 	fwrite_uint32_le((count * 20) + 32, arc);
+	memset(filename, '\0', sizeof(filename));
 	strcpy(filename, archive_path);
 	fwrite(filename, 1, 12, arc);
 	fwrite_uint32_le(32, arc);
@@ -248,16 +272,12 @@ int pack_archive(const char *archive_path, const char *list_path)
 		unsigned char buffer[BUFFER_SIZE];
 		unsigned long remaining_size, bytes_read;
 
-		memset(filename, '\0', 13);
-		if(!fgets(filename, 13, lst))
+		if((len = read_list_line(lst, filename, sizeof(filename))) < 0)
 			break;
 
-		/* strip newlines */
-		if((p = strrchr(filename, '\r')))
-			*p = '\0';
-
-		if((p = strrchr(filename, '\n')))
-			*p = '\0';
+		/* skip blank lines */
+		if(len == 0)
+			continue;
 
 		entry = fopen(filename, "rb");
 
